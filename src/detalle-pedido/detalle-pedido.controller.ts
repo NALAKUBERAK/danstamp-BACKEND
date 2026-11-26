@@ -27,7 +27,7 @@ export class DetallePedidoController {
   constructor(private readonly service: DetallePedidoService) {}
 
   @Post()
-  @Roles('admin', 'empleado')
+  @Roles('admin')
   create(@Body() dto: CreateDetallePedidoDto, @Req() request: { user: User }) {
     return this.service.create(dto, request.user);
   }
@@ -43,6 +43,7 @@ export class DetallePedidoController {
   }
 
   @Patch(':id')
+  @Roles('admin', 'cliente')
   update(
     @Param('id', ParseIntPipe) id: number,
     @Body() dto: UpdateDetallePedidoDto,
@@ -52,7 +53,7 @@ export class DetallePedidoController {
   }
 
   @Delete(':id')
-  @Roles('admin', 'empleado')
+  @Roles('admin')
   @HttpCode(HttpStatus.NO_CONTENT)
   remove(@Param('id', ParseIntPipe) id: number, @Req() request: { user: User }) {
     return this.service.remove(id, request.user);

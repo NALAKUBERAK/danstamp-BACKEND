@@ -19,6 +19,7 @@ import { FileInterceptor } from '@nestjs/platform-express';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorators/roles.decorator';
+import { AdminProductApprovalGuard } from './guards/admin-product-approval.guard';
 import { ProductoService } from './producto.service';
 import { CreateProductoDto } from './dto/create-producto.dto';
 import { UpdateProductoDto } from './dto/update-producto.dto';
@@ -40,7 +41,7 @@ export class ProductoController {
 
   @Get('admin')
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles('admin')
+  @Roles('admin', 'empleado')
   findAllForAdmin() {
     return this.service.findAllForAdmin();
   }
@@ -52,7 +53,7 @@ export class ProductoController {
 
   @Post()
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles('admin')
+  @Roles('admin', 'empleado')
   @UseInterceptors(FileInterceptor('imagen', {
     limits: { fileSize: 5 * 1024 * 1024 },
     fileFilter: (_request, file, callback) => {
@@ -67,8 +68,8 @@ export class ProductoController {
   }
 
   @Patch(':id')
-  @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles('admin')
+  @UseGuards(JwtAuthGuard, RolesGuard, AdminProductApprovalGuard)
+  @Roles('admin', 'empleado')
   @UseInterceptors(FileInterceptor('imagen', {
     limits: { fileSize: 5 * 1024 * 1024 },
     fileFilter: (_request, file, callback) => {
@@ -87,8 +88,8 @@ export class ProductoController {
   }
 
   @Delete(':id')
-  @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles('admin')
+  @UseGuards(JwtAuthGuard, RolesGuard, AdminProductApprovalGuard)
+  @Roles('admin', 'empleado')
   @HttpCode(HttpStatus.NO_CONTENT)
   remove(@Param('id', ParseIntPipe) id: number) {
     return this.service.remove(id);

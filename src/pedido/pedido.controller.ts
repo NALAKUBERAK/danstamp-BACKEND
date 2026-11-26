@@ -30,7 +30,7 @@ export class PedidoController {
   constructor(private readonly service: PedidoService) {}
 
   @Post()
-  @Roles('admin', 'empleado')
+  @Roles('admin')
   create(@Body() dto: CreatePedidoDto, @Req() request: { user: User }) {
     return this.service.create(dto, request.user);
   }
@@ -48,7 +48,7 @@ export class PedidoController {
   }
 
   @Patch(':id/enviar-cotizacion')
-  @Roles('admin', 'empleado')
+  @Roles('admin')
   sendQuote(
     @Param('id', ParseIntPipe) id: number,
     @Body() dto: SendQuoteDto,
@@ -74,12 +74,19 @@ export class PedidoController {
     return this.service.findAll(request.user);
   }
 
+  @Get('admin')
+  @Roles('admin', 'empleado')
+  findAllForAdmin() {
+    return this.service.findAllForAdminView();
+  }
+
   @Get(':id')
   findOne(@Param('id', ParseIntPipe) id: number, @Req() request: { user: User }) {
     return this.service.findOne(id, request.user);
   }
 
   @Patch(':id')
+  @Roles('admin', 'cliente')
   update(
     @Param('id', ParseIntPipe) id: number,
     @Body() dto: UpdatePedidoDto,

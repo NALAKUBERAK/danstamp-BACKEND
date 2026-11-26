@@ -27,7 +27,7 @@ export class HistorialPedidoController {
   constructor(private readonly service: HistorialPedidoService) {}
 
   @Post()
-  @Roles('admin', 'empleado')
+  @Roles('admin')
   create(@Body() dto: CreateHistorialPedidoDto, @Req() request: { user: User }) {
     return this.service.create(dto, request.user);
   }
@@ -43,7 +43,7 @@ export class HistorialPedidoController {
   }
 
   @Patch(':id')
-  @Roles('admin', 'empleado')
+  @Roles('admin')
   update(@Param('id', ParseIntPipe) id: number, @Body() dto: UpdateHistorialPedidoDto) {
     return this.service.update(id, dto);
   }

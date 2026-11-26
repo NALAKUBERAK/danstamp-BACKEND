@@ -13,7 +13,7 @@ export class MovimientoInventarioController {
   constructor(private readonly service: MovimientoInventarioService) {}
 
   @Post()
-  @Roles('admin', 'empleado')
+  @Roles('admin')
   create(@Body() dto: CreateMovimientoInventarioDto, @Req() request: { user: User }) {
     return this.service.create(dto, request.user);
   }
@@ -37,7 +37,7 @@ export class MovimientoInventarioController {
   }
 
   @Patch(':id')
-  @Roles('admin', 'empleado')
+  @Roles('admin')
   update(@Param('id', ParseIntPipe) id: number, @Body() dto: UpdateMovimientoInventarioDto) {
     return this.service.update(id, dto);
   }

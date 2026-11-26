@@ -63,6 +63,7 @@ export class DisenoController {
   }
 
   @Patch(':id')
+  @Roles('admin', 'cliente')
   @UseInterceptors(FileInterceptor('archivo', {
     limits: { fileSize: 5 * 1024 * 1024 },
     fileFilter: (_request, file, callback) => {
@@ -85,6 +86,7 @@ export class DisenoController {
   }
 
   @Delete(':id')
+  @Roles('admin', 'cliente')
   @HttpCode(HttpStatus.NO_CONTENT)
   remove(@Param('id', ParseIntPipe) id: number, @Req() request: { user: User }) {
     return this.service.remove(id, request.user);

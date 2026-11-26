@@ -31,6 +31,7 @@ export class PagoController {
   constructor(private readonly service: PagoService) {}
 
   @Post()
+  @Roles('admin', 'cliente')
   @UseInterceptors(FileInterceptor('comprobante', {
     limits: { fileSize: 5 * 1024 * 1024 },
     fileFilter: (_request, file, callback) => {
@@ -59,6 +60,7 @@ export class PagoController {
   }
 
   @Patch(':id')
+  @Roles('admin')
   update(
     @Param('id', ParseIntPipe) id: number,
     @Body() dto: UpdatePagoDto,

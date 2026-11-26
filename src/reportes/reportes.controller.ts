@@ -7,7 +7,7 @@ import { ReportesService } from './reportes.service';
 
 @Controller('admin/reportes')
 @UseGuards(JwtAuthGuard, RolesGuard)
-@Roles('admin')
+@Roles('admin', 'empleado')
 export class ReportesController {
   constructor(private readonly service: ReportesService) {}
 

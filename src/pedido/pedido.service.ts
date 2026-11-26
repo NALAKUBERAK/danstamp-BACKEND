@@ -5,7 +5,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { EntityManager, Repository } from 'typeorm';
+import { EntityManager, FindOptionsWhere, Repository } from 'typeorm';
 import { Pedido, PedidoEstado } from './entities/pedido.entity';
 import { CreatePedidoDto } from './dto/create-pedido.dto';
 import { UpdatePedidoDto } from './dto/update-pedido.dto';
@@ -40,15 +40,26 @@ export class PedidoService {
   findAll(user: User): Promise<Pedido[]> {
     const isClient = user.role.nombre === 'cliente';
     const isEmployee = user.role.nombre === 'empleado';
+    const where: FindOptionsWhere<Pedido> | FindOptionsWhere<Pedido>[] | undefined = isClient
+      ? { cliente: { id_usuario: user.id_usuario } }
+      : isEmployee
+        ? [
+            { operario: { id_usuario: user.id_usuario } },
+            { estado: PedidoEstado.COTIZACION },
+          ]
+        : undefined;
+    return this.findAllWithRelations(where);
+  }
+
+  findAllForAdminView(): Promise<Pedido[]> {
+    return this.findAllWithRelations();
+  }
+
+  private findAllWithRelations(
+    where?: FindOptionsWhere<Pedido> | FindOptionsWhere<Pedido>[],
+  ): Promise<Pedido[]> {
     return this.repository.find({
-      where: isClient
-        ? { cliente: { id_usuario: user.id_usuario } }
-        : isEmployee
-          ? [
-              { operario: { id_usuario: user.id_usuario } },
-              { estado: PedidoEstado.COTIZACION },
-            ]
-          : undefined,
+      ...(where ? { where } : {}),
       relations: { cliente: true, operario: true, historial: { usuario: true } },
       order: { fecha_pedido: 'DESC', historial: { fecha: 'DESC' } },
     });

@@ -5,11 +5,13 @@ import { ProductoService } from './producto.service';
 import { ProductoController } from './producto.controller';
 import { Categoria } from '../categoria/entities/categoria.entity';
 import { CloudinaryModule } from '../cloudinary/cloudinary.module';
+import { AuthModule } from '../auth/auth.module';
+import { AdminProductApprovalGuard } from './guards/admin-product-approval.guard';
 
 @Module({
-  imports: [TypeOrmModule.forFeature([Producto, Categoria]), CloudinaryModule],
+  imports: [TypeOrmModule.forFeature([Producto, Categoria]), CloudinaryModule, AuthModule],
   controllers: [ProductoController],
-  providers: [ProductoService],
+  providers: [ProductoService, AdminProductApprovalGuard],
   exports: [ProductoService],
 })
 export class ProductoModule {}

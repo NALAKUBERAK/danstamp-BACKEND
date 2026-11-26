@@ -38,7 +38,7 @@ export class User {
   password: string;
 
   @Exclude()
-  @Column({ unique: true, nullable: false, select: false })
+  @Column({ type: 'int', unsigned: true, unique: true, nullable: false, select: false })
   telefono: number;
 
   @Exclude()

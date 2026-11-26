@@ -74,7 +74,12 @@ async function bootstrap(): Promise<void> {
     },
     credentials: false,
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-    allowedHeaders: ['Content-Type', 'Authorization'],
+    allowedHeaders: [
+      'Content-Type',
+      'Authorization',
+      'X-Admin-Email',
+      'X-Admin-Password',
+    ],
   });
 
   const port: number = Number(process.env.PORT ?? 3000);

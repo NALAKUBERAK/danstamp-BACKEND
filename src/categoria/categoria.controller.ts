@@ -30,7 +30,7 @@ export class CategoriaController {
 
   @Get('admin')
   @UseGuards(JwtAuthGuard, RolesGuard)
-  @Roles('admin')
+  @Roles('admin', 'empleado')
   findAllForAdmin() {
     return this.service.findAllForAdmin();
   }

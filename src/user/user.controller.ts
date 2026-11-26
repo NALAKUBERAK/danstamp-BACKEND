@@ -32,11 +32,13 @@ export class UserController {
   }
 
   @Get()
+  @Roles('admin', 'empleado')
   findAll(): Promise<User[]> {
     return this.userService.findAll();
   }
 
   @Get(':id')
+  @Roles('admin', 'empleado')
   findOne(@Param('id', ParseIntPipe) id: number): Promise<User> {
     return this.userService.findOne(id);
   }
