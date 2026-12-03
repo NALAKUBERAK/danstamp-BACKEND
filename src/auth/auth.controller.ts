@@ -24,6 +24,20 @@ import { ChangePasswordDto } from '../user/dto/change-password.dto';
 import { RequestPasswordResetDto } from './dto/request-password-reset.dto';
 import { ResetPasswordDto } from './dto/reset-password.dto';
 
+interface AuthenticatedUserProfile {
+  id_usuario: number;
+  nombres: string;
+  apellidos: string;
+  email: string;
+  telefono: number;
+  direccion: string;
+  numero_documento: number;
+  isActive: boolean;
+  createdAt: Date;
+  tipoDocumento: { id_tipo_documento: number; nombre: string };
+  role: { id_role: number; nombre: string };
+}
+
 @Controller('auth')
 export class AuthController {
   constructor(
@@ -75,8 +89,29 @@ export class AuthController {
    */
   @UseGuards(JwtAuthGuard)
   @Get('profile')
-  getProfile(@GetUser() user: User): { user: User } {
-    return { user };
+  async getProfile(@GetUser() user: User): Promise<{ user: AuthenticatedUserProfile }> {
+    const profile = await this.userService.findProfileById(user.id_usuario);
+    return {
+      user: {
+        id_usuario: profile.id_usuario,
+        nombres: profile.nombres,
+        apellidos: profile.apellidos,
+        email: profile.email,
+        telefono: profile.telefono,
+        direccion: profile.direccion,
+        numero_documento: profile.numero_documento,
+        isActive: profile.isActive,
+        createdAt: profile.createdAt,
+        tipoDocumento: {
+          id_tipo_documento: profile.tipoDocumento.id_tipo_documento,
+          nombre: profile.tipoDocumento.nombre,
+        },
+        role: {
+          id_role: profile.role.id_role,
+          nombre: profile.role.nombre,
+        },
+      },
+    };
   }
 
   @UseGuards(JwtAuthGuard)

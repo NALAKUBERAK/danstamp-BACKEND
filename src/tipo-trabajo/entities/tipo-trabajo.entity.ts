@@ -4,6 +4,7 @@ import {
   OneToMany,
   PrimaryGeneratedColumn,
 } from 'typeorm';
+import type { Relation } from 'typeorm';
 import { DetallePedido } from '../../detalle-pedido/entities/detalle-pedido.entity';
 
 @Entity('tipo_trabajo')
@@ -27,5 +28,5 @@ export class TipoTrabajo {
   estado: 'activo' | 'inactivo';
 
   @OneToMany(() => DetallePedido, (detalle) => detalle.tipoTrabajo)
-  detallesPedido: DetallePedido[];
+  detallesPedido: Relation<DetallePedido[]>;
 }

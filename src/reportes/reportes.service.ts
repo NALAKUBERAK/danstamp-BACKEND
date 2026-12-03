@@ -73,6 +73,7 @@ export class ReportesService {
       .andWhere('pedido.estado IN (:...reportableStates)', {
         reportableStates: [
           PedidoEstado.PENDIENTE,
+          PedidoEstado.APROBADO,
           PedidoEstado.EN_PROCESO,
           PedidoEstado.TERMINADO,
           PedidoEstado.ENTREGADO,

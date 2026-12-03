@@ -74,6 +74,7 @@ export class PagoService {
     if (
       [
         PedidoEstado.CANCELADO,
+        PedidoEstado.RECHAZADO,
         PedidoEstado.COTIZACION,
         PedidoEstado.COTIZACION_ENVIADA,
       ].includes(preliminaryOrder.estado)
@@ -115,7 +116,7 @@ export class PagoService {
       if (user.role.nombre === 'cliente' && pedido.cliente.id_usuario !== user.id_usuario) {
         throw new ForbiddenException('Solo puedes registrar pagos para tus pedidos');
       }
-      if ([PedidoEstado.CANCELADO, PedidoEstado.COTIZACION, PedidoEstado.COTIZACION_ENVIADA].includes(pedido.estado)) {
+      if ([PedidoEstado.CANCELADO, PedidoEstado.RECHAZADO, PedidoEstado.COTIZACION, PedidoEstado.COTIZACION_ENVIADA].includes(pedido.estado)) {
         throw new BadRequestException('No se puede registrar un pago para este estado de pedido');
       }
 

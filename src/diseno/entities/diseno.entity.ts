@@ -7,6 +7,7 @@ import {
   OneToMany,
   PrimaryGeneratedColumn,
 } from 'typeorm';
+import type { Relation } from 'typeorm';
 import { User } from '../../user/entities/user.entity';
 import { DetallePedido } from '../../detalle-pedido/entities/detalle-pedido.entity';
 
@@ -22,7 +23,7 @@ export class Diseno {
 
   @ManyToOne(() => User, (user) => user.disenos, { nullable: false, onDelete: 'CASCADE' })
   @JoinColumn({ name: 'id_cliente' })
-  cliente: User;
+  cliente: Relation<User>;
 
   @Column({ type: 'varchar', length: 100 })
   nombre: string;
@@ -49,5 +50,5 @@ export class Diseno {
   fecha_carga: Date;
 
   @OneToMany(() => DetallePedido, (detalle) => detalle.diseno)
-  detallesPedido: DetallePedido[];
+  detallesPedido: Relation<DetallePedido[]>;
 }

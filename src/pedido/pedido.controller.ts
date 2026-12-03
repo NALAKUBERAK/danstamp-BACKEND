@@ -86,7 +86,7 @@ export class PedidoController {
   }
 
   @Patch(':id')
-  @Roles('admin', 'cliente')
+  @Roles('admin', 'empleado', 'cliente')
   update(
     @Param('id', ParseIntPipe) id: number,
     @Body() dto: UpdatePedidoDto,

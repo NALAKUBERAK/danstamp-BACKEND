@@ -1,4 +1,5 @@
 import { Column, Entity, OneToMany, PrimaryGeneratedColumn } from 'typeorm';
+import type { Relation } from 'typeorm';
 import { Producto } from '../../producto/entities/producto.entity';
 
 @Entity('categoria')
@@ -16,5 +17,5 @@ export class Categoria {
   estado: boolean;
 
   @OneToMany(() => Producto, (producto) => producto.categoria)
-  productos: Producto[];
+  productos: Relation<Producto[]>;
 }

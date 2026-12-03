@@ -1,4 +1,5 @@
 import { Column, Entity, OneToMany, PrimaryGeneratedColumn } from 'typeorm';
+import type { Relation } from 'typeorm';
 import { User } from '../../user/entities/user.entity';
 import { RoleName } from '../role.enum';
 
@@ -14,5 +15,5 @@ export class Role {
   descripcion: string;
 
   @OneToMany(() => User, (user) => user.role)
-  usuarios: User[];
+  usuarios: Relation<User[]>;
 }

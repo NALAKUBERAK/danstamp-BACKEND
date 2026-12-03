@@ -1,4 +1,5 @@
 import { Column, CreateDateColumn, Entity, JoinColumn, ManyToOne, PrimaryGeneratedColumn } from 'typeorm';
+import type { Relation } from 'typeorm';
 import { Producto } from '../../producto/entities/producto.entity';
 import { User } from '../../user/entities/user.entity';
 import { Pedido } from '../../pedido/entities/pedido.entity';
@@ -16,15 +17,15 @@ export class MovimientoInventario {
 
   @ManyToOne(() => Producto, (producto) => producto.movimientosInventario, { nullable: false, onDelete: 'CASCADE' })
   @JoinColumn({ name: 'id_producto' })
-  producto: Producto;
+  producto: Relation<Producto>;
 
   @ManyToOne(() => User, (user) => user.movimientosInventario, { nullable: false, onDelete: 'CASCADE' })
   @JoinColumn({ name: 'id_usuario' })
-  usuario: User;
+  usuario: Relation<User>;
 
   @ManyToOne(() => Pedido, (pedido) => pedido.movimientosInventario, { nullable: true, onDelete: 'SET NULL' })
   @JoinColumn({ name: 'id_pedido' })
-  pedido: Pedido | null;
+  pedido: Relation<Pedido | null>;
 
   @Column({ type: 'enum', enum: TipoMovimientoInventario })
   tipo: TipoMovimientoInventario;

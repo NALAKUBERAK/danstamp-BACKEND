@@ -6,6 +6,7 @@ import {
   ManyToOne,
   PrimaryGeneratedColumn,
 } from 'typeorm';
+import type { Relation } from 'typeorm';
 import { Pedido } from '../../pedido/entities/pedido.entity';
 import { User } from '../../user/entities/user.entity';
 
@@ -32,7 +33,7 @@ export class Pago {
 
   @ManyToOne(() => Pedido, (pedido) => pedido.pagos, { nullable: false, onDelete: 'CASCADE' })
   @JoinColumn({ name: 'id_pedido' })
-  pedido: Pedido;
+  pedido: Relation<Pedido>;
 
   @Column({ type: 'enum', enum: PagoMetodo })
   metodo: PagoMetodo;
@@ -54,7 +55,7 @@ export class Pago {
 
   @ManyToOne(() => User, (user) => user.pagosValidados, { nullable: true, onDelete: 'SET NULL' })
   @JoinColumn({ name: 'id_operario_valida' })
-  operarioValida: User | null;
+  operarioValida: Relation<User | null>;
 
   @Column({ type: 'datetime', nullable: true })
   fecha_validacion: Date | null;

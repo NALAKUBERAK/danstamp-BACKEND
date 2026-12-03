@@ -7,6 +7,7 @@ import {
   OneToMany,
   PrimaryGeneratedColumn,
 } from 'typeorm';
+import type { Relation } from 'typeorm';
 import { User } from '../../user/entities/user.entity';
 import { HistorialPedido } from '../../historial-pedido/entities/historial-pedido.entity';
 import { Pago } from '../../pago/entities/pago.entity';
@@ -15,6 +16,8 @@ import { MovimientoInventario } from '../../movimiento-inventario/entities/movim
 
 export enum PedidoEstado {
   PENDIENTE = 'pendiente',
+  APROBADO = 'aprobado',
+  RECHAZADO = 'rechazado',
   EN_PROCESO = 'en_proceso',
   TERMINADO = 'terminado',
   ENTREGADO = 'entregado',
@@ -30,11 +33,11 @@ export class Pedido {
 
   @ManyToOne(() => User, (user) => user.pedidosCliente, { nullable: false, onDelete: 'CASCADE' })
   @JoinColumn({ name: 'id_cliente' })
-  cliente: User;
+  cliente: Relation<User>;
 
   @ManyToOne(() => User, (user) => user.pedidosOperario, { nullable: true, onDelete: 'SET NULL' })
   @JoinColumn({ name: 'id_operario' })
-  operario: User | null;
+  operario: Relation<User | null>;
 
   @CreateDateColumn({ type: 'datetime' })
   fecha_pedido: Date;
@@ -61,14 +64,14 @@ export class Pedido {
   observaciones: string | null;
 
   @OneToMany(() => HistorialPedido, (historial) => historial.pedido)
-  historial: HistorialPedido[];
+  historial: Relation<HistorialPedido[]>;
 
   @OneToMany(() => Pago, (pago) => pago.pedido)
-  pagos: Pago[];
+  pagos: Relation<Pago[]>;
 
   @OneToMany(() => DetallePedido, (detalle) => detalle.pedido)
-  detalles: DetallePedido[];
+  detalles: Relation<DetallePedido[]>;
 
   @OneToMany(() => MovimientoInventario, (movimiento) => movimiento.pedido)
-  movimientosInventario: MovimientoInventario[];
+  movimientosInventario: Relation<MovimientoInventario[]>;
 }

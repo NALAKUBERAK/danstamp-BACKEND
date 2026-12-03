@@ -157,7 +157,9 @@ completed order/payment operation.
 Before deploying this version, back up the database and execute
 `migrations/202611120001_security_features.sql` once. It adds password-reset
 storage and payment/order statuses, expands payment methods, and adds the
-Cloudinary public ID for product images. Automatic TypeORM synchronization
-remains disabled.
+Cloudinary public ID for product images. Automatic entity synchronization remains
+disabled. TypeORM runs registered migrations automatically at startup in
+development and production. Add schema changes as `MigrationInterface` classes
+so deployments apply them without a manual SQL step.
 
 Run `npm test -- --runInBand` for the unit tests and `npm run build` to compile.

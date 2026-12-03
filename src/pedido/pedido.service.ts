@@ -5,7 +5,7 @@ import {
   NotFoundException,
 } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { EntityManager, FindOptionsWhere, Repository } from 'typeorm';
+import { EntityManager, FindOptionsWhere, IsNull, Repository } from 'typeorm';
 import { Pedido, PedidoEstado } from './entities/pedido.entity';
 import { CreatePedidoDto } from './dto/create-pedido.dto';
 import { UpdatePedidoDto } from './dto/update-pedido.dto';
@@ -46,6 +46,9 @@ export class PedidoService {
         ? [
             { operario: { id_usuario: user.id_usuario } },
             { estado: PedidoEstado.COTIZACION },
+            { estado: PedidoEstado.PENDIENTE, operario: IsNull() },
+            { estado: PedidoEstado.APROBADO, operario: IsNull() },
+            { estado: PedidoEstado.RECHAZADO, operario: IsNull() },
           ]
         : undefined;
     return this.findAllWithRelations(where);
@@ -79,7 +82,15 @@ export class PedidoService {
     if (
       user?.role.nombre === 'empleado' &&
       pedido.operario?.id_usuario !== user.id_usuario &&
-      pedido.estado !== PedidoEstado.COTIZACION
+      pedido.estado !== PedidoEstado.COTIZACION &&
+      !(
+        !pedido.operario &&
+        [
+          PedidoEstado.PENDIENTE,
+          PedidoEstado.APROBADO,
+          PedidoEstado.RECHAZADO,
+        ].includes(pedido.estado)
+      )
     ) {
       throw new ForbiddenException('Solo puedes consultar pedidos asignados a ti');
     }
@@ -252,8 +263,22 @@ export class PedidoService {
     const changes = { ...dto };
     const isStaff = user.role.nombre === 'admin' || user.role.nombre === 'empleado';
 
+    if (changes.estado === PedidoEstado.RECHAZADO) {
+      if (!isStaff) throw new ForbiddenException('Solo el personal puede rechazar un pedido');
+      const invalidFields = Object.keys(changes).filter(
+        (key) => key !== 'estado' && key !== 'observaciones',
+      );
+      if (invalidFields.length > 0) {
+        throw new BadRequestException('Rechaza el pedido en una solicitud separada de otros cambios');
+      }
+      this.validateTransition(pedido.estado, PedidoEstado.RECHAZADO);
+      return this.rejectOrder(id_pedido, user, dto.observaciones);
+    }
+
     if (changes.estado === PedidoEstado.CANCELADO) {
-      if (!isStaff) throw new ForbiddenException('Solo el personal puede cancelar un pedido');
+      if (user.role.nombre !== 'admin') {
+        throw new ForbiddenException('Solo un administrador puede cancelar un pedido');
+      }
       const invalidFields = Object.keys(changes).filter(
         (key) => key !== 'estado' && key !== 'observaciones',
       );
@@ -262,6 +287,15 @@ export class PedidoService {
       }
       this.validateTransition(pedido.estado, PedidoEstado.CANCELADO);
       return this.cancelOrder(id_pedido, user, dto.observaciones);
+    }
+
+    if (user.role.nombre === 'empleado') {
+      const invalidFields = Object.keys(changes).filter(
+        (key) => key !== 'estado' && key !== 'observaciones',
+      );
+      if (changes.estado === undefined || invalidFields.length > 0) {
+        throw new ForbiddenException('El empleado solo puede cambiar el estado del pedido');
+      }
     }
 
     if (!isStaff) {
@@ -301,6 +335,14 @@ export class PedidoService {
       this.validateTransition(pedido.estado, changes.estado);
     }
 
+    if (
+      changes.estado === PedidoEstado.EN_PROCESO &&
+      user.role.nombre === 'empleado' &&
+      !pedido.operario
+    ) {
+      pedido.operario = user;
+    }
+
     if (changes.total !== undefined || changes.total_trabajos !== undefined || changes.subtotal_productos !== undefined) {
       if (user.role.nombre !== 'admin') {
         throw new ForbiddenException('Solo un administrador puede modificar los totales del pedido');
@@ -334,7 +376,8 @@ export class PedidoService {
     }
     if (
       pedidoActualizado.operario &&
-      pedidoActualizado.operario.id_usuario !== operarioAnterior
+      pedidoActualizado.operario.id_usuario !== operarioAnterior &&
+      pedidoActualizado.operario.id_usuario !== user.id_usuario
     ) {
       const recipient = await this.userService.findNotificationRecipient(
         pedidoActualizado.operario.id_usuario,
@@ -360,7 +403,25 @@ export class PedidoService {
     user: User,
     comment?: string,
   ): Promise<Pedido> {
-    const cancelled = await this.repository.manager.transaction(async (manager) => {
+    return this.closeOrder(id_pedido, user, PedidoEstado.CANCELADO, comment);
+  }
+
+  private rejectOrder(
+    id_pedido: number,
+    user: User,
+    comment?: string,
+  ): Promise<Pedido> {
+    return this.closeOrder(id_pedido, user, PedidoEstado.RECHAZADO, comment, true);
+  }
+
+  private async closeOrder(
+    id_pedido: number,
+    user: User,
+    finalState: PedidoEstado.CANCELADO | PedidoEstado.RECHAZADO,
+    comment?: string,
+    validateTransition = false,
+  ): Promise<Pedido> {
+    const closed = await this.repository.manager.transaction(async (manager) => {
       const orderRepository = manager.getRepository(Pedido);
       const movementRepository = manager.getRepository(MovimientoInventario);
       const productRepository = manager.getRepository(Producto);
@@ -371,9 +432,14 @@ export class PedidoService {
         lock: { mode: 'pessimistic_write' },
       });
       if (!pedido) throw new NotFoundException(`Pedido con ID ${id_pedido} no encontrado`);
-      if ([PedidoEstado.ENTREGADO, PedidoEstado.CANCELADO].includes(pedido.estado)) {
-        throw new BadRequestException('Este pedido no se puede cancelar');
+      if (
+        [PedidoEstado.ENTREGADO, PedidoEstado.CANCELADO, PedidoEstado.RECHAZADO].includes(
+          pedido.estado,
+        )
+      ) {
+        throw new BadRequestException('Este pedido ya está finalizado');
       }
+      if (validateTransition) this.validateTransition(pedido.estado, finalState);
 
       const previousState = pedido.estado;
       const checkoutMovements = await movementRepository.find({
@@ -391,7 +457,7 @@ export class PedidoService {
         });
         if (!product) {
           throw new NotFoundException(
-            `Producto con ID ${movement.producto.id_producto} no encontrado al cancelar el pedido`,
+            `Producto con ID ${movement.producto.id_producto} no encontrado al finalizar el pedido`,
           );
         }
         product.stock += movement.cantidad;
@@ -402,31 +468,37 @@ export class PedidoService {
           pedido,
           tipo: TipoMovimientoInventario.ENTRADA,
           cantidad: movement.cantidad,
-          observacion: 'Reintegro automático por cancelación',
+          observacion: finalState === PedidoEstado.RECHAZADO
+            ? 'Reintegro automático por rechazo'
+            : 'Reintegro automático por cancelación',
         }));
       }
 
-      pedido.estado = PedidoEstado.CANCELADO;
+      pedido.estado = finalState;
       const saved = await orderRepository.save(pedido);
       await historyRepository.save(historyRepository.create({
         pedido: saved,
         usuario: user,
         estado_anterior: previousState,
-        estado_nuevo: PedidoEstado.CANCELADO,
-        comentario: comment ?? 'Pedido cancelado',
+        estado_nuevo: finalState,
+        comentario: comment ?? (
+          finalState === PedidoEstado.RECHAZADO ? 'Pedido rechazado' : 'Pedido cancelado'
+        ),
       }));
       return saved;
     });
 
     const recipient = await this.userService.findNotificationRecipient(
-      cancelled.cliente.id_usuario,
+      closed.cliente.id_usuario,
     );
     await this.notificationsService.notifyUser(
       recipient,
-      'Pedido cancelado',
-      `El pedido ${cancelled.id_pedido} fue cancelado.`,
+      finalState === PedidoEstado.RECHAZADO ? 'Pedido rechazado' : 'Pedido cancelado',
+      `El pedido ${closed.id_pedido} fue ${
+        finalState === PedidoEstado.RECHAZADO ? 'rechazado' : 'cancelado'
+      }.`,
     );
-    return cancelled;
+    return closed;
   }
 
   private async createWithLines(
@@ -578,9 +650,15 @@ export class PedidoService {
 
   private validateTransition(current: PedidoEstado, next: PedidoEstado): void {
     const transitions: Partial<Record<PedidoEstado, PedidoEstado[]>> = {
-      [PedidoEstado.PENDIENTE]: [PedidoEstado.EN_PROCESO, PedidoEstado.CANCELADO],
+      [PedidoEstado.PENDIENTE]: [
+        PedidoEstado.APROBADO,
+        PedidoEstado.RECHAZADO,
+        PedidoEstado.CANCELADO,
+      ],
+      [PedidoEstado.APROBADO]: [PedidoEstado.EN_PROCESO, PedidoEstado.CANCELADO],
       [PedidoEstado.EN_PROCESO]: [PedidoEstado.TERMINADO, PedidoEstado.CANCELADO],
       [PedidoEstado.TERMINADO]: [PedidoEstado.ENTREGADO],
+      [PedidoEstado.RECHAZADO]: [],
       [PedidoEstado.COTIZACION]: [],
       [PedidoEstado.COTIZACION_ENVIADA]: [],
       [PedidoEstado.ENTREGADO]: [],

@@ -113,6 +113,29 @@ export class UserService {
     return await this.userRepository.findOne({ where: { id_usuario }, relations: { tipoDocumento: true, role: true } });
   }
 
+  async findProfileById(id_usuario: number): Promise<User> {
+    const user = await this.userRepository.findOne({
+      where: { id_usuario },
+      select: {
+        id_usuario: true,
+        email: true,
+        tipoDocumento: { id_tipo_documento: true, nombre: true },
+        telefono: true,
+        direccion: true,
+        numero_documento: true,
+        nombres: true,
+        apellidos: true,
+        isActive: true,
+        createdAt: true,
+        role: { id_role: true, nombre: true },
+      },
+      relations: { tipoDocumento: true, role: true },
+    });
+
+    if (!user) throw new NotFoundException(`Usuario con ID ${id_usuario} no encontrado`);
+    return user;
+  }
+
   async findNotificationRecipient(id_usuario: number): Promise<User> {
     const user = await this.userRepository.findOne({
       where: { id_usuario },

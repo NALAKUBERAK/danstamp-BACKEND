@@ -6,6 +6,7 @@ import {
   ManyToOne,
   PrimaryGeneratedColumn,
 } from 'typeorm';
+import type { Relation } from 'typeorm';
 import { Pedido } from '../../pedido/entities/pedido.entity';
 import { User } from '../../user/entities/user.entity';
 
@@ -16,11 +17,11 @@ export class HistorialPedido {
 
   @ManyToOne(() => Pedido, (pedido) => pedido.historial, { nullable: false, onDelete: 'CASCADE' })
   @JoinColumn({ name: 'id_pedido' })
-  pedido: Pedido;
+  pedido: Relation<Pedido>;
 
   @ManyToOne(() => User, (user) => user.historialPedidos, { nullable: false, onDelete: 'CASCADE' })
   @JoinColumn({ name: 'id_usuario' })
-  usuario: User;
+  usuario: Relation<User>;
 
   @Column({ type: 'varchar', length: 30 })
   estado_anterior: string;

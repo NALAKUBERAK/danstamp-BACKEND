@@ -5,6 +5,7 @@ import {
   ManyToOne,
   PrimaryGeneratedColumn,
 } from 'typeorm';
+import type { Relation } from 'typeorm';
 import { Pedido } from '../../pedido/entities/pedido.entity';
 import { Diseno } from '../../diseno/entities/diseno.entity';
 import { TipoTrabajo } from '../../tipo-trabajo/entities/tipo-trabajo.entity';
@@ -17,19 +18,19 @@ export class DetallePedido {
 
   @ManyToOne(() => Pedido, (pedido) => pedido.detalles, { nullable: false, onDelete: 'CASCADE' })
   @JoinColumn({ name: 'id_pedido' })
-  pedido: Pedido;
+  pedido: Relation<Pedido>;
 
   @ManyToOne(() => Producto, (producto) => producto.detallesPedido, { nullable: true, onDelete: 'SET NULL' })
   @JoinColumn({ name: 'id_producto' })
-  producto: Producto | null;
+  producto: Relation<Producto | null>;
 
   @ManyToOne(() => TipoTrabajo, (tipoTrabajo) => tipoTrabajo.detallesPedido, { nullable: true, onDelete: 'SET NULL' })
   @JoinColumn({ name: 'id_tipo_trabajo' })
-  tipoTrabajo: TipoTrabajo | null;
+  tipoTrabajo: Relation<TipoTrabajo | null>;
 
   @ManyToOne(() => Diseno, (diseno) => diseno.detallesPedido, { nullable: true, onDelete: 'SET NULL' })
   @JoinColumn({ name: 'id_diseno' })
-  diseno: Diseno | null;
+  diseno: Relation<Diseno | null>;
 
   @Column({ type: 'int', default: 1 })
   cantidad: number;

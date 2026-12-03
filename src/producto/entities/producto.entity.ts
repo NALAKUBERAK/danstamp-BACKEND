@@ -6,6 +6,7 @@ import {
   OneToMany,
   PrimaryGeneratedColumn,
 } from 'typeorm';
+import type { Relation } from 'typeorm';
 import { DetallePedido } from '../../detalle-pedido/entities/detalle-pedido.entity';
 import { Categoria } from '../../categoria/entities/categoria.entity';
 import { MovimientoInventario } from '../../movimiento-inventario/entities/movimiento-inventario.entity';
@@ -17,7 +18,7 @@ export class Producto {
 
   @ManyToOne(() => Categoria, (categoria) => categoria.productos, { nullable: true, onDelete: 'SET NULL' })
   @JoinColumn({ name: 'id_categoria' })
-  categoria: Categoria | null;
+  categoria: Relation<Categoria | null>;
 
   @Column({ type: 'varchar', length: 30 })
   codigo: string;
@@ -56,8 +57,8 @@ export class Producto {
   estado: boolean;
 
   @OneToMany(() => DetallePedido, (detalle) => detalle.producto)
-  detallesPedido: DetallePedido[];
+  detallesPedido: Relation<DetallePedido[]>;
 
   @OneToMany(() => MovimientoInventario, (movimiento) => movimiento.producto)
-  movimientosInventario: MovimientoInventario[];
+  movimientosInventario: Relation<MovimientoInventario[]>;
 }

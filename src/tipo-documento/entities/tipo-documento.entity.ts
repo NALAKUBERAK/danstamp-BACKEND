@@ -1,4 +1,5 @@
 import { Column, Entity, OneToMany, PrimaryGeneratedColumn } from 'typeorm';
+import type { Relation } from 'typeorm';
 import { User } from '../../user/entities/user.entity';
 
 @Entity('tipo_documento')
@@ -13,5 +14,5 @@ export class TipoDocumento {
   estado: 'activo' | 'inactivo';
 
   @OneToMany(() => User, (user) => user.tipoDocumento)
-  usuarios: User[];
+  usuarios: Relation<User[]>;
 }

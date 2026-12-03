@@ -18,6 +18,7 @@ import { ProductoModule } from './producto/producto.module';
 import { CategoriaModule } from './categoria/categoria.module';
 import { MovimientoInventarioModule } from './movimiento-inventario/movimiento-inventario.module';
 import { ReportesModule } from './reportes/reportes.module';
+import { PedidoApprovalStates1796256000000 } from './database/migrations/1796256000000-pedido-approval-states';
 
 @Module({
   imports: [
@@ -32,20 +33,27 @@ import { ReportesModule } from './reportes/reportes.module';
     // useFactory permite inyectar ConfigService para leer variables de entorno
     TypeOrmModule.forRootAsync({
       inject: [ConfigService],
-      useFactory: (configService: ConfigService): TypeOrmModuleOptions => ({
-        type: 'mysql',
-        // getOrThrow lanza un error claro si la variable no existe en .env
-        host: configService.getOrThrow<string>('DB_HOST'),
-        port: Number(configService.getOrThrow<string>('DB_PORT')),
-        username: configService.getOrThrow<string>('DB_USERNAME'),
-        password: configService.get<string>('DB_PASSWORD', ''),
-        database: configService.getOrThrow<string>('DB_DATABASE'),
-        // Carga automáticamente las entidades registradas con forFeature()
-        autoLoadEntities: true,
-        // Las tablas ya están creadas y alineadas en el proyecto.
-        // Mantener synchronize desactivado evita modificaciones automáticas destructivas.
-        synchronize: false,
-      }),
+      useFactory: (configService: ConfigService): TypeOrmModuleOptions => {
+        const environment = configService.get<string>(
+          'NODE_ENV',
+          'production',
+        );
+
+        return {
+          type: 'mysql',
+          // getOrThrow lanza un error claro si la variable no existe en .env
+          host: configService.getOrThrow<string>('DB_HOST'),
+          port: Number(configService.getOrThrow<string>('DB_PORT')),
+          username: configService.getOrThrow<string>('DB_USERNAME'),
+          password: configService.get<string>('DB_PASSWORD', ''),
+          database: configService.getOrThrow<string>('DB_DATABASE'),
+          // Carga automáticamente las entidades registradas con forFeature()
+          autoLoadEntities: true,
+          synchronize: false,
+          migrations: [PedidoApprovalStates1796256000000],
+          migrationsRun: environment !== 'test',
+        };
+      },
     }),
     UserModule,
     RoleModule,

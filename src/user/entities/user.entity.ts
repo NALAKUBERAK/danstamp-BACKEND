@@ -8,6 +8,7 @@ import {
   OneToMany,
   JoinColumn,
 } from 'typeorm';
+import type { Relation } from 'typeorm';
 import { Exclude } from 'class-transformer';
 import { Role } from '../../role/entities/role.entity';
 import { TipoDocumento } from '../../tipo-documento/entities/tipo-documento.entity';
@@ -31,7 +32,7 @@ export class User {
   // El tipo de documento puede repetirse; el número identifica al usuario
   @ManyToOne(() => TipoDocumento, (tipoDocumento) => tipoDocumento.usuarios, { nullable: false })
   @JoinColumn({ name: 'id_tipo_documento' })
-  tipoDocumento: TipoDocumento;
+  tipoDocumento: Relation<TipoDocumento>;
 
   @Exclude()
   @Column({ nullable: false, select: false })
@@ -64,29 +65,29 @@ export class User {
   // Rol del usuario, relacionado con la tabla rol
   @ManyToOne(() => Role, (role) => role.usuarios, { nullable: false })
   @JoinColumn({ name: 'id_role' })
-  role: Role;
+  role: Relation<Role>;
 
   // Fecha de creación automática
   @CreateDateColumn()
   createdAt: Date;
 
   @OneToMany(() => Diseno, (diseno) => diseno.cliente)
-  disenos: Diseno[];
+  disenos: Relation<Diseno[]>;
 
   @OneToMany(() => Pedido, (pedido) => pedido.cliente)
-  pedidosCliente: Pedido[];
+  pedidosCliente: Relation<Pedido[]>;
 
   @OneToMany(() => Pedido, (pedido) => pedido.operario)
-  pedidosOperario: Pedido[];
+  pedidosOperario: Relation<Pedido[]>;
 
   @OneToMany(() => HistorialPedido, (historial) => historial.usuario)
-  historialPedidos: HistorialPedido[];
+  historialPedidos: Relation<HistorialPedido[]>;
 
   @OneToMany(() => Pago, (pago) => pago.operarioValida)
-  pagosValidados: Pago[];
+  pagosValidados: Relation<Pago[]>;
 
   @OneToMany(() => MovimientoInventario, (movimiento) => movimiento.usuario)
-  movimientosInventario: MovimientoInventario[];
+  movimientosInventario: Relation<MovimientoInventario[]>;
 
   // Fecha de actualización automática
   @UpdateDateColumn()

@@ -82,7 +82,7 @@ async function bootstrap(): Promise<void> {
     ],
   });
 
-  const port: number = Number(process.env.PORT ?? 3000);
+  const port: number = Number(process.env.PORT ?? 3001);
   await app.listen(port);
   console.log(`🚀 Servidor corriendo en http://localhost:${port}`);
 }
