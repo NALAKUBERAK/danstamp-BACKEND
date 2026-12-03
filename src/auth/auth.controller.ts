@@ -23,6 +23,7 @@ import { UpdateProfileDto } from '../user/dto/update-profile.dto';
 import { ChangePasswordDto } from '../user/dto/change-password.dto';
 import { RequestPasswordResetDto } from './dto/request-password-reset.dto';
 import { ResetPasswordDto } from './dto/reset-password.dto';
+import { VerifyPasswordResetCodeDto } from './dto/verify-password-reset-code.dto';
 
 interface AuthenticatedUserProfile {
   id_usuario: number;
@@ -74,6 +75,19 @@ export class AuthController {
     @Req() req: Request,
   ): Promise<{ message: string }> {
     return this.authService.requestPasswordReset(dto.email, req.ip ?? 'unknown');
+  }
+
+  @Post('verify-reset-code')
+  @HttpCode(HttpStatus.OK)
+  verifyPasswordResetCode(
+    @Body() dto: VerifyPasswordResetCodeDto,
+    @Req() req: Request,
+  ): Promise<{ token: string }> {
+    return this.authService.verifyPasswordResetCode(
+      dto.email,
+      dto.code,
+      req.ip ?? 'unknown',
+    );
   }
 
   @Post('reset-password')

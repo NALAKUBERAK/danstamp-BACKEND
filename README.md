@@ -138,15 +138,23 @@ The interactive OpenAPI reference is available at `/docs`.
   validated totals cannot exceed the order total.
 - Admin reports: `/admin/reportes/ventas`, `/admin/reportes/pedidos-por-estado`,
   `/admin/reportes/productos-mas-vendidos`, and `/admin/reportes/stock-bajo`.
-- Password recovery: request a link with `POST /auth/forgot-password` and set a
-  new password with `POST /auth/reset-password`. The frontend must implement the
-  `/reset-password?token=...` page and call the reset endpoint.
+- Password recovery: request a code with `POST /auth/forgot-password`, verify
+  it with `POST /auth/verify-reset-code`, then set a new password with
+  `POST /auth/reset-password` using the short-lived token returned by the
+  verification endpoint. Codes expire after 10 minutes, can only be used once,
+  and have a five-attempt limit. The frontend flow is available at
+  `/recuperar-contrasena`.
 
 ### Configuration and database migration
 
 Copy `.env.example` to `.env` and provide real secrets through the deployment
-environment. Never commit `.env`. Password recovery requires `FRONTEND_URL`,
-`MAIL_HOST`, `MAIL_PORT`, `MAIL_USER`, `MAIL_PASSWORD`, and `MAIL_FROM`.
+environment. Never commit `.env`. Password recovery requires `MAIL_HOST`,
+`MAIL_PORT`, `MAIL_USER`, `MAIL_PASSWORD`, and `MAIL_FROM`. For Gmail, enable
+2-Step Verification on the sender account and create a Google App Password; put
+that App Password in `MAIL_PASSWORD` (never the account password). The default
+Gmail SMTP settings are `smtp.gmail.com` on port `587`, with `MAIL_FROM` using
+the authenticated Gmail address or a verified alias. Keep these values in
+`.env` or deployment secrets; do not commit them.
 
 Email and WhatsApp order notifications are opt-in through
 `NOTIFICATIONS_EMAIL_ENABLED` and `NOTIFICATIONS_WHATSAPP_ENABLED`. WhatsApp
@@ -154,12 +162,18 @@ requires a Meta Cloud API access token, phone-number ID, and the recipient
 country calling code. Provider delivery failures are logged without undoing a
 completed order/payment operation.
 
-Before deploying this version, back up the database and execute
-`migrations/202611120001_security_features.sql` once. It adds password-reset
-storage and payment/order statuses, expands payment methods, and adds the
-Cloudinary public ID for product images. Automatic entity synchronization remains
-disabled. TypeORM runs registered migrations automatically at startup in
-development and production. Add schema changes as `MigrationInterface` classes
-so deployments apply them without a manual SQL step.
+Before deploying, back up the database. If the security-features migration has
+not yet been applied, execute `migrations/202611120001_security_features.sql`
+once. The registered TypeORM migration adds OTP verification metadata to the
+password-reset table automatically at startup and expires any pending legacy
+reset links once; affected users can request a new code.
+
+Set `NODE_ENV=development` locally and `NODE_ENV=production` in deployments
+(the default is production for safety). Automatic entity synchronization is
+disabled in every environment because this database already has tables that
+TypeORM synchronization may try to recreate. TypeORM runs registered migrations
+automatically at startup in development and deployments. Add schema changes as
+`MigrationInterface` classes so they are applied without a manual run step.
+Back up production data before deploying schema changes.
 
 Run `npm test -- --runInBand` for the unit tests and `npm run build` to compile.

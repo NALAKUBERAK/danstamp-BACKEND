@@ -19,6 +19,7 @@ import { CategoriaModule } from './categoria/categoria.module';
 import { MovimientoInventarioModule } from './movimiento-inventario/movimiento-inventario.module';
 import { ReportesModule } from './reportes/reportes.module';
 import { PedidoApprovalStates1796256000000 } from './database/migrations/1796256000000-pedido-approval-states';
+import { PasswordResetOtp1796256000001 } from './database/migrations/1796256000001-password-reset-otp';
 
 @Module({
   imports: [
@@ -50,7 +51,10 @@ import { PedidoApprovalStates1796256000000 } from './database/migrations/1796256
           // Carga automáticamente las entidades registradas con forFeature()
           autoLoadEntities: true,
           synchronize: false,
-          migrations: [PedidoApprovalStates1796256000000],
+          migrations: [
+            PedidoApprovalStates1796256000000,
+            PasswordResetOtp1796256000001,
+          ],
           migrationsRun: environment !== 'test',
         };
       },

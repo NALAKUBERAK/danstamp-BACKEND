@@ -3,11 +3,18 @@ import {
   HttpException,
   HttpStatus,
   Injectable,
+  Logger,
+  ServiceUnavailableException,
   UnauthorizedException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { InjectRepository } from '@nestjs/typeorm';
-import { createHash, randomBytes } from 'crypto';
+import {
+  createHmac,
+  randomBytes,
+  randomInt,
+  timingSafeEqual,
+} from 'crypto';
 import { MoreThan, Repository } from 'typeorm';
 import { JwtService } from '@nestjs/jwt';
 import * as bcrypt from 'bcrypt';
@@ -28,14 +35,21 @@ type AttemptState = {
 
 @Injectable()
 export class AuthService {
+  private readonly logger = new Logger(AuthService.name);
   private readonly maxAttemptsPerWindow = 5;
   private readonly windowMs = 15 * 60 * 1000;
+  private readonly passwordResetCodeTtlMs = 10 * 60 * 1000;
+  private readonly passwordResetGrantTtlMs = 5 * 60 * 1000;
+  private readonly passwordResetResendCooldownMs = 60 * 1000;
+  private readonly maxPasswordResetCodeAttempts = 5;
   private readonly loginAttempts = new Map<string, AttemptState>();
   private readonly registerAttempts = new Map<string, AttemptState>();
   private readonly resetAttempts = new Map<string, AttemptState>();
+  private readonly resetVerificationAttempts = new Map<string, AttemptState>();
   private readonly loginIpAttempts = new Map<string, AttemptState>();
   private readonly registerIpAttempts = new Map<string, AttemptState>();
   private readonly resetIpAttempts = new Map<string, AttemptState>();
+  private readonly resetVerificationIpAttempts = new Map<string, AttemptState>();
   private lastRateLimitCleanup = 0;
   private readonly maxTrackedRateLimitKeys = 10_000;
 
@@ -111,63 +125,167 @@ export class AuthService {
 
   async requestPasswordReset(email: string, clientIp: string): Promise<{ message: string }> {
     this.notificationsService.assertSmtpConfigured();
-    const frontendUrl = this.configService.get<string>('FRONTEND_URL');
-    if (!frontendUrl) {
-      throw new HttpException(
-        'La URL del frontend no está configurada para recuperación de contraseña',
-        HttpStatus.SERVICE_UNAVAILABLE,
-      );
-    }
     const normalizedEmail = email.trim().toLowerCase();
     this.enforceRateLimit(this.resetAttempts, normalizedEmail, 'recuperación de contraseña');
     this.enforceRateLimit(this.resetIpAttempts, clientIp, 'recuperación de contraseña', 10);
 
     const user = await this.userService.findOneByEmail(normalizedEmail);
     if (user?.isActive) {
-      const rawToken = randomBytes(32).toString('base64url');
-      const tokenHash = createHash('sha256').update(rawToken).digest('hex');
-      const expiresAt = new Date(Date.now() + 30 * 60 * 1000);
-      await this.resetTokenRepository.manager.transaction(async (manager) => {
+      const currentToken = await this.resetTokenRepository.findOne({
+        where: {
+          user: { id_usuario: user.id_usuario },
+          token_type: 'code',
+          expires_at: MoreThan(new Date()),
+        },
+      });
+      if (
+        currentToken
+        && Date.now() - currentToken.created_at.getTime()
+          < this.passwordResetResendCooldownMs
+      ) {
+        return {
+          message: 'Si el correo está registrado, recibirás un código para restablecer la contraseña.',
+        };
+      }
+
+      const code = String(randomInt(0, 1_000_000)).padStart(6, '0');
+      const tokenHash = this.hashPasswordResetValue(
+        code,
+        'code',
+        user.id_usuario,
+      );
+      const expiresAt = new Date(Date.now() + this.passwordResetCodeTtlMs);
+      const tokenRecord = await this.resetTokenRepository.manager.transaction(async (manager) => {
         const tokenRepository = manager.getRepository(PasswordResetToken);
         await tokenRepository.delete({ user: { id_usuario: user.id_usuario } });
-        await tokenRepository.save(tokenRepository.create({
+        return await tokenRepository.save(tokenRepository.create({
           user,
           token_hash: tokenHash,
+          token_type: 'code',
           expires_at: expiresAt,
+          attempts: 0,
+          verified_at: null,
         }));
       });
 
-      const resetUrl = new URL('/reset-password', frontendUrl);
-      resetUrl.searchParams.set('token', rawToken);
-      await this.notificationsService.sendPasswordReset(user.email, resetUrl.toString());
+      try {
+        await this.notificationsService.sendPasswordResetCode(user.email, code);
+      } catch (error: unknown) {
+        await this.resetTokenRepository.delete({ id: tokenRecord.id });
+        if (!(error instanceof ServiceUnavailableException)) throw error;
+        this.logger.error('No se pudo enviar un código de recuperación');
+      }
     }
 
     return {
-      message: 'Si el correo está registrado, recibirás instrucciones para restablecer la contraseña.',
+      message: 'Si el correo está registrado, recibirás un código para restablecer la contraseña.',
     };
   }
 
+  async verifyPasswordResetCode(
+    email: string,
+    code: string,
+    clientIp: string,
+  ): Promise<{ token: string }> {
+    const normalizedEmail = email.trim().toLowerCase();
+    this.enforceRateLimit(
+      this.resetVerificationAttempts,
+      normalizedEmail,
+      'verificación del código',
+    );
+    this.enforceRateLimit(
+      this.resetVerificationIpAttempts,
+      clientIp,
+      'verificación del código',
+      20,
+    );
+
+    const user = await this.userService.findOneByEmail(normalizedEmail);
+    if (!user?.isActive) {
+      throw new UnauthorizedException('El código no es válido o expiró');
+    }
+
+    const rawGrant = randomBytes(32).toString('base64url');
+    const grantHash = this.hashPasswordResetValue(rawGrant, 'grant');
+    const now = new Date();
+    const verified = await this.resetTokenRepository.manager.transaction(async (manager) => {
+      const tokenRepository = manager.getRepository(PasswordResetToken);
+      const tokenRecord = await tokenRepository.findOne({
+        where: {
+          user: { id_usuario: user.id_usuario },
+          token_type: 'code',
+          expires_at: MoreThan(now),
+        },
+        relations: { user: true },
+        lock: { mode: 'pessimistic_write' },
+      });
+
+      if (
+        !tokenRecord
+        || !tokenRecord.user.isActive
+        || tokenRecord.attempts >= this.maxPasswordResetCodeAttempts
+      ) {
+        return false;
+      }
+
+      const providedHash = Buffer.from(
+        this.hashPasswordResetValue(code, 'code', user.id_usuario),
+        'hex',
+      );
+      const storedHash = Buffer.from(tokenRecord.token_hash, 'hex');
+      if (
+        providedHash.length !== storedHash.length
+        || !timingSafeEqual(providedHash, storedHash)
+      ) {
+        tokenRecord.attempts += 1;
+        await tokenRepository.save(tokenRecord);
+        return false;
+      }
+
+      tokenRecord.token_hash = grantHash;
+      tokenRecord.token_type = 'grant';
+      tokenRecord.attempts = 0;
+      tokenRecord.verified_at = now;
+      tokenRecord.expires_at = new Date(Date.now() + this.passwordResetGrantTtlMs);
+      await tokenRepository.save(tokenRecord);
+      return true;
+    });
+
+    if (!verified) {
+      throw new UnauthorizedException('El código no es válido o expiró');
+    }
+
+    this.resetVerificationAttempts.delete(normalizedEmail);
+    return { token: rawGrant };
+  }
+
   async resetPassword(dto: ResetPasswordDto): Promise<void> {
-    const tokenHash = createHash('sha256').update(dto.token).digest('hex');
+    const tokenHash = this.hashPasswordResetValue(dto.token, 'grant');
     const passwordHash = await bcrypt.hash(dto.newPassword, 10);
     const now = new Date();
 
     await this.resetTokenRepository.manager.transaction(async (manager) => {
       const tokenRepository = manager.getRepository(PasswordResetToken);
       const tokenRecord = await tokenRepository.findOne({
-        where: { token_hash: tokenHash, expires_at: MoreThan(now) },
+        where: {
+          token_hash: tokenHash,
+          token_type: 'grant',
+          expires_at: MoreThan(now),
+        },
         relations: { user: true },
+        lock: { mode: 'pessimistic_write' },
       });
       if (!tokenRecord || !tokenRecord.user.isActive) {
-        throw new UnauthorizedException('El enlace de recuperación no es válido o expiró');
+        throw new UnauthorizedException('La autorización de recuperación no es válida o expiró');
       }
 
       const deleted = await tokenRepository.delete({
         id: tokenRecord.id,
+        token_type: 'grant',
         expires_at: MoreThan(now),
       });
       if (deleted.affected !== 1) {
-        throw new UnauthorizedException('El enlace de recuperación no es válido o expiró');
+        throw new UnauthorizedException('La autorización de recuperación no es válida o expiró');
       }
 
       await manager.update(
@@ -177,6 +295,17 @@ export class AuthService {
       );
       await tokenRepository.delete({ user: { id_usuario: tokenRecord.user.id_usuario } });
     });
+  }
+
+  private hashPasswordResetValue(
+    value: string,
+    purpose: 'code' | 'grant',
+    userId?: number,
+  ): string {
+    const secret = this.configService.getOrThrow<string>('JWT_SECRET');
+    return createHmac('sha256', secret)
+      .update(`${purpose}:${userId ?? ''}:${value}`)
+      .digest('hex');
   }
 
   /**
@@ -238,9 +367,11 @@ export class AuthService {
       this.loginAttempts,
       this.registerAttempts,
       this.resetAttempts,
+      this.resetVerificationAttempts,
       this.loginIpAttempts,
       this.registerIpAttempts,
       this.resetIpAttempts,
+      this.resetVerificationIpAttempts,
     ]) {
       for (const [key, state] of attempts) {
         if (now - state.firstAttempt > this.windowMs) attempts.delete(key);

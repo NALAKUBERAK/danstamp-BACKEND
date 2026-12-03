@@ -13,31 +13,35 @@ export class NotificationsService {
 
   constructor(private readonly config: ConfigService) {}
 
-  async sendPasswordReset(email: string, resetUrl: string): Promise<void> {
+  async sendPasswordResetCode(email: string, code: string): Promise<void> {
     const transporter = this.createSmtpTransport();
     const from = this.config.get<string>('MAIL_FROM');
     if (!from) {
-      throw new ServiceUnavailableException('El envío de correo no está configurado');
+      throw this.smtpConfigurationException();
     }
 
     try {
       await transporter.sendMail({
         from,
         to: email,
-        subject: 'Restablece tu contraseña',
-        text: `Usa este enlace para restablecer tu contraseña. El enlace vence en 30 minutos:\n\n${resetUrl}\n\nSi no solicitaste el cambio, ignora este correo.`,
+        subject: 'Código para restablecer tu contraseña',
+        text: `Tu código para restablecer la contraseña de DAN’STAMP es: ${code}\n\nEl código vence en 10 minutos y solo se puede usar una vez. Si no solicitaste el cambio, ignora este correo.`,
+        html: `<div style="font-family:Arial,sans-serif;color:#30243a;max-width:520px;margin:0 auto;padding:32px"><h1 style="color:#85368f;font-size:24px">Restablece tu contraseña</h1><p>Ingresa este código en DAN’STAMP para continuar:</p><p style="font-size:32px;font-weight:bold;letter-spacing:8px;color:#a744ae">${code}</p><p>El código vence en 10 minutos y solo se puede usar una vez.</p><p style="color:#817287;font-size:13px">Si no solicitaste este cambio, puedes ignorar este correo.</p></div>`,
       });
     } catch (error) {
       this.logger.error(
         'Falló el envío del correo de recuperación',
         error instanceof Error ? error.stack : String(error),
       );
+      throw new ServiceUnavailableException(
+        'No se pudo enviar el correo de recuperación',
+      );
     }
   }
 
   assertSmtpConfigured(): void {
     if (!this.config.get<string>('MAIL_FROM')) {
-      throw new ServiceUnavailableException('El envío de correo no está configurado');
+      throw this.smtpConfigurationException();
     }
     this.createSmtpTransport();
   }
@@ -77,7 +81,7 @@ export class NotificationsService {
     const transporter = this.createSmtpTransport();
     const from = this.config.get<string>('MAIL_FROM');
     if (!from) {
-      throw new ServiceUnavailableException('El envío de correo no está configurado');
+      throw this.smtpConfigurationException();
     }
     await transporter.sendMail({ from, to, subject, text: message });
   }
@@ -127,7 +131,7 @@ export class NotificationsService {
     const password = this.config.get<string>('MAIL_PASSWORD');
     const port = Number(this.config.get<string>('MAIL_PORT', '587'));
     if (!host || !user || !password || !Number.isInteger(port) || port < 1 || port > 65535) {
-      throw new ServiceUnavailableException('El envío de correo no está configurado');
+      throw this.smtpConfigurationException();
     }
 
     return nodemailer.createTransport({
@@ -137,5 +141,11 @@ export class NotificationsService {
       requireTLS: port !== 465,
       auth: { user, pass: password },
     });
+  }
+
+  private smtpConfigurationException(): ServiceUnavailableException {
+    return new ServiceUnavailableException(
+      'Correo sin configurar: define MAIL_HOST, MAIL_PORT, MAIL_USER, MAIL_PASSWORD y MAIL_FROM en el .env del backend.',
+    );
   }
 }
